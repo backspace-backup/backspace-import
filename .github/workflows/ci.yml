@@ -65,4 +65,4 @@ jobs:
       - name: Backspace logs, when it failed
         if: failure()
         shell: bash
-        run: find backspace -path "*Backspace.config*" -name "*.log" -print -exec cat {} ;
+        run: find backspace -path "*Backspace.config*" -name "*.log" -print -exec tail -n 200 {} +
