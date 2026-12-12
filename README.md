@@ -1,56 +1,76 @@
 # backspace-import
 
-Moves a [Duplicacy](https://duplicacy.com/) setup into
-[Backspace](https://github.com/backspace-backup/backspace): each repository
-becomes a Backspace backup of the same folder, each storage a Backspace
-destination beside it, with the filters converted to restic rules that mean
-the same thing.
+Moves your [Duplicacy](https://duplicacy.com/) backups into
+[Backspace](https://github.com/backspace-backup/backspace) in one command.
+Each Duplicacy repository becomes a Backspace backup of the same folder, each
+storage a Backspace destination beside it, and your filters come along.
 
-Your Duplicacy storages and their history are left as they are. Backspace
-starts new backups beside them, so both keep working until you decide to
-remove Duplicacy.
+**Nothing of Duplicacy's is changed or deleted.** Your old backups stay
+where they are and stay readable with Duplicacy. Backspace starts new backups
+beside them, so you can keep both until you are happy.
 
-## Download
+## Quick start
 
-From [Releases](https://github.com/backspace-backup/backspace-import/releases):
-one program per system. The Windows one needs the .NET 10 runtime, which
-Backspace for Windows installs too.
+**1. Install Backspace 1.8.0 or later** from its
+[download page](https://backspace-backup.github.io/) and open it once. On
+Windows this also installs the .NET runtime this tool needs.
 
-It works with Backspace 1.7.0 or later on Windows, and 1.8.0 or later on Linux and macOS (earlier Linux and macOS downloads could not run a backup).
+**2. Download this tool** for your computer and put it in the same folder as
+Backspace (on a Mac, anywhere: it finds Backspace in Applications):
 
-## Use
+| Computer | Download |
+|---|---|
+| Windows | [backspace-import-windows-x64.exe](https://github.com/backspace-backup/backspace-import/releases/latest/download/backspace-import-windows-x64.exe) |
+| Mac with Apple silicon (M1 or later) | [backspace-import-macos-arm64](https://github.com/backspace-backup/backspace-import/releases/latest/download/backspace-import-macos-arm64) |
+| Mac with Intel | [backspace-import-macos-x64](https://github.com/backspace-backup/backspace-import/releases/latest/download/backspace-import-macos-x64) |
+| Linux (x64) | [backspace-import-linux-x64](https://github.com/backspace-backup/backspace-import/releases/latest/download/backspace-import-linux-x64) |
+| Linux (ARM) | [backspace-import-linux-arm64](https://github.com/backspace-backup/backspace-import/releases/latest/download/backspace-import-linux-arm64) |
 
-Look first. This changes nothing:
+**3. Open a terminal in that folder and run it** with the folder Duplicacy
+backs up (the one holding `.duplicacy`), or the folder of your
+duplicacy-util setup. First without `--apply`: it only shows what it would
+create.
 
-```
-backspace-import C:\Users\me\Documents
-```
+Windows (PowerShell):
 
-The folder is a Duplicacy repository (the one holding `.duplicacy`), or a
-folder holding several, as duplicacy-util sets them up. The tool lists each
-destination and backup it would create.
-
-It reads the command-line Duplicacy and duplicacy-util. The Web Edition keeps its
-setup in `duplicacy.json`, which the tool doesn't read: add those backups in
-Backspace by hand.
-
-Then create them:
-
-```
-backspace-import C:\Users\me\Documents --apply
+```powershell
+.\backspace-import-windows-x64.exe "C:\Users\me\Documents"
+.\backspace-import-windows-x64.exe "C:\Users\me\Documents" --apply
 ```
 
-It finds Backspace beside itself or on the PATH; otherwise give it with
-`--backspace C:\path\to\Backspace.exe`. It creates everything through
-Backspace's own commands for scripts, so Backspace checks each one as if you
-had made it in its window. Running it again adds only what is missing.
+Mac or Linux (use the file name you downloaded):
 
-- **Cloud destinations** (Dropbox, Google Drive, OneDrive): your browser opens
-  to sign in, as when you add one in Backspace.
-- **S3 destinations**: the tool asks for the access key and secret key. They go
-  straight to Backspace's saved passwords and are never written to a file.
-- **Encryption**: Backspace makes each new destination's password and saves it.
-  The tool prints it once: keep a copy somewhere safe.
+```sh
+chmod +x backspace-import-macos-arm64
+xattr -d com.apple.quarantine backspace-import-macos-arm64   # Mac only: lets it run
+./backspace-import-macos-arm64 ~/Documents
+./backspace-import-macos-arm64 ~/Documents --apply
+```
+
+**4. Open Backspace.** Your backups are there. Click **Run now** on each to
+make its first backup, or let it run at its schedule (daily at 20:00).
+
+### What `--apply` asks you
+
+- **Dropbox, Google Drive, OneDrive:** your browser opens to sign in, as when
+  you add one in Backspace.
+- **S3:** the access key and secret key. They go straight to Backspace's
+  saved passwords and are never written to a file.
+- **Your saved-passwords password**, only if you gave Backspace one.
+
+Backspace makes an encryption password for each new destination and saves it.
+**The tool shows it once: keep a copy somewhere safe.** Running the tool again
+adds only what is missing.
+
+### If something doesn't work
+
+- **"Backspace wasn't found":** put the tool beside Backspace, or name it:
+  `--backspace C:\path\to\Backspace.exe` (on Linux, the `Backspace` file in
+  its folder).
+- **Duplicacy Web Edition:** it keeps its setup in `duplicacy.json`, which
+  this tool doesn't read; it says so. Add those backups in Backspace by hand.
+- **Something not carried over** (see below) is named in the preview, so you
+  can add it in Backspace yourself.
 
 `--json` prints the plan as the JSON Backspace's `--add-destination` and
 `--add-backup` read, to review it or feed it to your own script.

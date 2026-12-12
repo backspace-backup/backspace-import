@@ -128,4 +128,14 @@ public sealed class BackspaceCommandsTests
         Assert.Contains("made-by-backspace", output.ToString());
         Assert.Contains("Keep a copy somewhere safe", output.ToString());
     }
+
+    [Fact]
+    public void On_a_Mac_Backspace_is_found_in_Applications_without_being_named()
+    {
+        var apps = BackspaceCommands.MacApps("/Users/me");
+        Assert.Equal("/Applications/Backspace.app/Contents/MacOS/Backspace", apps[0]);
+        Assert.Equal(Path.Combine("/Users/me", "Applications", "Backspace.app", "Contents", "MacOS", "Backspace"), apps[1]);
+        // A program given by name that does not exist is refused, not replaced by another.
+        Assert.Null(BackspaceCommands.Find(Path.Combine(Path.GetTempPath(), "no-such-backspace-" + Guid.NewGuid().ToString("N"))));
+    }
 }

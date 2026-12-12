@@ -202,7 +202,8 @@ public class BackspaceCommands
         new((list as JsonArray ?? new JsonArray()).Select(n => n?["name"]?.GetValue<string>()).OfType<string>(), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Backspace's program: the one given, else one beside this
-    /// tool, else one on the PATH.</summary>
+    /// tool, else one on the PATH, else, on a Mac, Backspace.app in
+    /// Applications.</summary>
     public static string? Find(string? given)
     {
         if (!string.IsNullOrEmpty(given)) return File.Exists(given) ? Path.GetFullPath(given) : null;
@@ -214,6 +215,17 @@ public class BackspaceCommands
             var candidate = Path.Combine(dir.Trim('"'), name);
             if (File.Exists(candidate)) return candidate;
         }
+        if (OperatingSystem.IsMacOS())
+            foreach (var app in MacApps(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)))
+                if (File.Exists(app)) return app;
         return null;
     }
+
+    /// <summary>Where a Mac keeps Backspace's program once Backspace.app is
+    /// dragged to Applications: the computer's, or the person's own.</summary>
+    internal static string[] MacApps(string home) =>
+    [
+        "/Applications/Backspace.app/Contents/MacOS/Backspace",
+        Path.Combine(home, "Applications", "Backspace.app", "Contents", "MacOS", "Backspace"),
+    ];
 }
