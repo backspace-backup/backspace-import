@@ -1,0 +1,6 @@
+e:(?i)^\.dropbox\.cache/
+e:(?i)^Applications/Duplicacy/
+e:(?i)^Apps/SiteBackup/
+e:(?i)^Apps/PhoneBackup/
+e:(?i)^Backup/Duplicacy/[^/]+/shadow/
+e:(?i)^Backup/Data/Tablet/

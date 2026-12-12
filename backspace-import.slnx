@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BackspaceImport/BackspaceImport.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BackspaceImport.Tests/BackspaceImport.Tests.csproj" />
+  </Folder>
+</Solution>

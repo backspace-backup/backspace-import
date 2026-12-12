@@ -1,0 +1,64 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Unit tests
+        run: dotnet test backspace-import.slnx -c Release
+
+  # A real Duplicacy repository imported into the latest Backspace release,
+  # then backed up and restored with it.
+  end-to-end:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: Backspace-linux-x64.tar.gz
+          - os: windows-latest
+            asset: Backspace.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the tool
+        run: dotnet publish src/BackspaceImport -c Release -o publish
+      - name: Download the latest Backspace
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p backspace
+          gh release download --repo backspace-backup/backspace --pattern "${{ matrix.asset }}" --dir backspace
+          cd backspace
+          if [[ "${{ matrix.asset }}" == *.tar.gz ]]; then tar -xzf "${{ matrix.asset }}" && rm "${{ matrix.asset }}"; fi
+          ls -la
+      - name: Import, back up and restore
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            exe="$(cygpath -w "$PWD/backspace/Backspace.exe")"; tool="$(cygpath -w "$PWD/publish/backspace-import.exe")"
+          else
+            exe="$(find "$PWD/backspace" -type f -name Backspace -perm -u+x | head -1)"; tool="$PWD/publish/backspace-import"
+          fi
+          node tests/e2e/run.mjs "$tool" "$exe"

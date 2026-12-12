@@ -1,0 +1,2 @@
+# The filter fixtures are compared byte for byte.
+tests/BackspaceImport.Tests/Fixtures/** -text

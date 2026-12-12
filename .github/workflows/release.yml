@@ -1,0 +1,39 @@
+name: Release
+
+# On a tag v*: one program per system. Windows' needs the .NET 10 runtime,
+# which Backspace for Windows installs too; Linux and macOS ones carry it,
+# as Backspace's own downloads do there.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Tests
+        run: dotnet test backspace-import.slnx -c Release
+      - name: Programs
+        run: |
+          set -e
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p out
+          dotnet publish src/BackspaceImport -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:Version=$version -o pub/win-x64
+          cp pub/win-x64/backspace-import.exe out/backspace-import-windows-x64.exe
+          for rid in linux-x64 linux-arm64 osx-x64 osx-arm64; do
+            dotnet publish src/BackspaceImport -c Release -r $rid --self-contained true -p:PublishSingleFile=true -p:Version=$version -o pub/$rid
+            name=${rid/osx/macos}
+            cp pub/$rid/backspace-import out/backspace-import-$name
+          done
+          ls -la out
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --title "backspace-import $GITHUB_REF_NAME" --notes "Moves a Duplicacy setup into Backspace (1.7.0 or later). See the README."
