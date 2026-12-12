@@ -62,3 +62,7 @@ jobs:
             exe="$(find "$PWD/backspace" -type f -name Backspace -perm -u+x | head -1)"; tool="$PWD/publish/backspace-import"
           fi
           node tests/e2e/run.mjs "$tool" "$exe"
+      - name: Backspace logs, when it failed
+        if: failure()
+        shell: bash
+        run: find backspace -path "*Backspace.config*" -name "*.log" -print -exec cat {} ;
