@@ -256,4 +256,21 @@ public sealed class DuplicacySetupTests : IDisposable
     [InlineData("  ", "imported")]
     public void Backup_names_keep_letters_digits_dashes_and_underscores(string raw, string name)
         => Assert.Equal(name, DuplicacySetup.SanitizeName(raw));
+
+    [Fact]
+    public void A_Web_Edition_folder_is_named_and_not_read()
+    {
+        var root = Directory.CreateTempSubdirectory("bsi-web-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "duplicacy.json"), "{}");
+            var plan = DuplicacySetup.Read(root);
+            Assert.Contains(plan.Errors, e => e.Contains("Web Edition", StringComparison.Ordinal));
+            Assert.Empty(plan.Backups);
+            // Without it, the usual message.
+            File.Delete(Path.Combine(root, "duplicacy.json"));
+            Assert.DoesNotContain(DuplicacySetup.Read(root).Errors, e => e.Contains("Web Edition", StringComparison.Ordinal));
+        }
+        finally { Directory.Delete(root, true); }
+    }
 }

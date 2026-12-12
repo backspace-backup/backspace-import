@@ -44,6 +44,11 @@ public static class DuplicacySetup
         // duplicacy-util keeps the yaml files beside the repositories.
         var yamlDir = selfIsRepo ? Path.GetDirectoryName(trimmed) ?? folder : folder;
 
+        if (repoDirs.Count == 0 && File.Exists(Path.Combine(folder, "duplicacy.json")))
+        {
+            plan.Errors.Add("This is a Duplicacy Web Edition folder (duplicacy.json), which backspace-import doesn't read: it reads the command-line Duplicacy and duplicacy-util. In Backspace, add the same destinations and backups by hand.");
+            return plan;
+        }
         if (repoDirs.Count == 0)
         {
             plan.Errors.Add("No Duplicacy repositories found. Give the folder that contains your .duplicacy folder, or a parent folder that contains several.");

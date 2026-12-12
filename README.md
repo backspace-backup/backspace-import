@@ -16,7 +16,7 @@ From [Releases](https://github.com/backspace-backup/backspace-import/releases):
 one program per system. The Windows one needs the .NET 10 runtime, which
 Backspace for Windows installs too.
 
-It works with Backspace 1.7.0 or later.
+It works with Backspace 1.7.0 or later on Windows, and 1.8.0 or later on Linux and macOS (earlier Linux and macOS downloads could not run a backup).
 
 ## Use
 
@@ -29,6 +29,10 @@ backspace-import C:\Users\me\Documents
 The folder is a Duplicacy repository (the one holding `.duplicacy`), or a
 folder holding several, as duplicacy-util sets them up. The tool lists each
 destination and backup it would create.
+
+It reads the command-line Duplicacy and duplicacy-util. The Web Edition keeps its
+setup in `duplicacy.json`, which the tool doesn't read: add those backups in
+Backspace by hand.
 
 Then create them:
 
