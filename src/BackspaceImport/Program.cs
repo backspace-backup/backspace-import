@@ -21,7 +21,8 @@ public static class Program
           backspace-import <folder> --json          The plan as JSON (the input of Backspace's --add-destination and --add-backup).
 
         <folder> is a Duplicacy repository (it holds .duplicacy), or a folder
-        holding several (a duplicacy-util setup).
+        holding several (a duplicacy-util setup), or Duplicacy Web Edition's
+        .duplicacy-web folder (it holds duplicacy.json).
 
         Options:
           --backspace <path>   Backspace's program, when it isn't beside this tool or on the PATH.
@@ -109,6 +110,7 @@ public static class Program
                 if (d.Kind == "ExternalDrive")
                     o.WriteLine($"    an external drive{(d.ExpectedVolumeLabel is { } label ? $" named «{label}»" : "")}: its backups wait while it is unplugged");
                 if (d.NeedsSignIn) o.WriteLine("    needs a sign-in in your browser");
+                if (d.NeedsNetworkPassword) o.WriteLine($"    needs the password of {d.NetworkUsername} (asked for, never saved by this tool)");
                 if (d.NeedsS3Keys) o.WriteLine("    needs its access key and secret key (asked for, never saved by this tool)");
             }
         }
@@ -121,6 +123,9 @@ public static class Program
                 o.WriteLine($"  {b.Name}");
                 o.WriteLine($"    backs up {string.Join(", ", b.SourcePaths)}");
                 o.WriteLine($"    to {string.Join(", ", b.Targets.Select(t => t.Destination))}");
+                if (b.Schedule is { } schedule) o.WriteLine($"    runs {schedule}");
+                if (b.Threads is { } threads) o.WriteLine($"    with {threads} threads");
+                if (b.BandwidthLimitKBps is { } rate) o.WriteLine($"    at no more than {rate} KB/s");
                 if (b.KeepPolicy is { } keep) o.WriteLine($"    keeps snapshots by Duplicacy's rules {keep}");
                 if (!b.UseVss) o.WriteLine("    without a shadow copy (Duplicacy ran without -vss)");
                 if (b.FiltersText is null)

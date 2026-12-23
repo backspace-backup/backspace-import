@@ -9,14 +9,17 @@ using System.Text.RegularExpressions;
 namespace BackspaceImport;
 
 /// <summary>
-/// Reads a Duplicacy (command-line) setup and plans the Backspace
-/// destinations and backups that replace it. Two layouts:
+/// Reads a Duplicacy setup and plans the Backspace
+/// destinations and backups that replace it. Three layouts:
 ///
 /// 1. **One repository**: the folder holds <c>.duplicacy/preferences</c>
 ///    itself (anyone who ran <c>duplicacy init</c> in it).
 /// 2. **A parent of several** (duplicacy-util): one subfolder per repository,
 ///    each with its own <c>.duplicacy</c>, and the per-repository
 ///    <c>&lt;name&gt;.yaml</c> files beside them.
+///
+/// 3. **Web Edition**: its <c>duplicacy.json</c>, read by
+///    <see cref="DuplicacyWebSetup"/>.
 ///
 /// Nothing is written. Duplicacy's storages are left as they are: Backspace
 /// starts new restic backups beside them.
@@ -29,6 +32,12 @@ public static class DuplicacySetup
     public static ImportPlan Read(string folder, IDrives? drives = null)
     {
         drives ??= new SystemDrives();
+        if (DuplicacyWebSetup.Find(folder) is { } webDir)
+        {
+            var web = new ImportPlan { Folder = webDir };
+            DuplicacyWebSetup.Read(web, webDir, drives);
+            return web;
+        }
         var plan = new ImportPlan { Folder = folder };
         if (!Directory.Exists(folder))
         {
@@ -44,14 +53,10 @@ public static class DuplicacySetup
         // duplicacy-util keeps the yaml files beside the repositories.
         var yamlDir = selfIsRepo ? Path.GetDirectoryName(trimmed) ?? folder : folder;
 
-        if (repoDirs.Count == 0 && File.Exists(Path.Combine(folder, "duplicacy.json")))
-        {
-            plan.Errors.Add("This is a Duplicacy Web Edition folder (duplicacy.json), which backspace-import doesn't read: it reads the command-line Duplicacy and duplicacy-util. In Backspace, add the same destinations and backups by hand.");
-            return plan;
-        }
         if (repoDirs.Count == 0)
         {
-            plan.Errors.Add("No Duplicacy repositories found. Give the folder that contains your .duplicacy folder, or a parent folder that contains several.");
+            if (DuplicacyWebSetup.FindBelow(folder) is { } below) return Read(below, drives);
+            plan.Errors.Add("No Duplicacy repositories found. Give the folder that contains your .duplicacy folder, a parent folder that contains several, or Duplicacy Web Edition's .duplicacy-web folder.");
             return plan;
         }
 
@@ -165,17 +170,11 @@ public static class DuplicacySetup
         backup.SourcePaths.Add(source);
 
         var filtersPath = Path.Combine(prefsDir, "filters");
-        if (File.Exists(filtersPath))
-        {
-            var converted = DuplicacyFilterConverter.Convert(File.ReadAllText(filtersPath), backup.SourcePaths);
-            // Nothing to convert: Backspace's recommended exclusions instead.
-            backup.FiltersText = converted.Length == 0 ? null : converted;
-            backup.UnconvertedFilterLines = Regex.Matches(converted, "^# Not converted", RegexOptions.Multiline).Count;
-        }
+        ApplyFilters(backup, File.Exists(filtersPath) ? File.ReadAllText(filtersPath) : null);
 
         foreach (var p in prefs)
         {
-            var destination = PlanDestination(plan, p, yamlDir, drives);
+            var destination = PlanDestination(plan, p.Storage ?? "", yamlDir, drives);
             if (destination is null) continue;
             if (backup.Targets.Any(t => t.Destination == destination.Name)) continue;
             backup.Targets.Add((destination.Name, LookupThreads(yaml, p.Name)));
@@ -193,9 +192,20 @@ public static class DuplicacySetup
         plan.Backups.Add(backup);
     }
 
-    private static PlannedDestination? PlanDestination(ImportPlan plan, Preference p, string scriptDir, IDrives drives)
+    internal static void ApplyFilters(PlannedBackup backup, string? filters)
     {
-        var url = p.Storage ?? "";
+        if (filters is null) return;
+        var converted = DuplicacyFilterConverter.Convert(filters, backup.SourcePaths);
+        // Nothing to convert: Backspace's recommended exclusions instead.
+        backup.FiltersText = converted.Length == 0 ? null : converted;
+        backup.UnconvertedFilterLines = Regex.Matches(converted, "^# Not converted", RegexOptions.Multiline).Count;
+    }
+
+    /// <summary>The destination beside the storage at <paramref name="url"/>,
+    /// added to the plan once; null, with a note, when Backspace has none
+    /// for it.</summary>
+    internal static PlannedDestination? PlanDestination(ImportPlan plan, string url, string scriptDir, IDrives drives)
+    {
         if (url.Length == 0) return null;
         var (kind, subpath) = Split(url);
         if (kind is null)
@@ -209,7 +219,28 @@ public static class DuplicacySetup
             return null;
         }
 
+        if (kind == "PlainHttpS3")
+        {
+            plan.Notes.Add($"Storage «{url}»: skipped, Backspace connects to S3 storages over HTTPS only.");
+            return null;
+        }
+        if (kind == "GoogleDrive" && subpath.Split('/')[0].Contains('@'))
+        {
+            plan.Notes.Add($"Storage «{url}»: skipped, Backspace doesn't support Google shared drives.");
+            return null;
+        }
+
         var d = new PlannedDestination { Kind = kind, PathOrSubpath = subpath, DuplicacyStorage = url };
+        if (url.StartsWith("smb://", StringComparison.OrdinalIgnoreCase))
+        {
+            // Backspace opens shares by their Windows path; elsewhere a share is a mounted folder.
+            if (!drives.HasNetworkPaths || SmbShare(subpath) is not { } share)
+            {
+                plan.Notes.Add($"Storage «{url}»: skipped, Backspace can't open this share by its address. Connect the share and add its folder in Backspace.");
+                return null;
+            }
+            (d.NetworkUsername, d.PathOrSubpath) = share;
+        }
         if (kind == "S3Compatible") ApplyS3Url(d, subpath);
         if (kind == "LocalFolder" && url.Length >= 2 && url[1] == ':')
         {
@@ -250,7 +281,7 @@ public static class DuplicacySetup
 
     /// <summary>Backspace's destination kind for a Duplicacy storage URL and
     /// the part after its scheme; null kind for storages Backspace has no
-    /// destination for (sftp, b2, azure, wasabi…).</summary>
+    /// destination for (sftp, b2, azure…).</summary>
     internal static (string? Kind, string Subpath) Split(string url)
     {
         static bool Has(string url, string scheme) => url.StartsWith(scheme, StringComparison.OrdinalIgnoreCase);
@@ -259,6 +290,10 @@ public static class DuplicacySetup
         if (Has(url, "odb://")) return ("OneDriveBusiness", url["odb://".Length..]);
         if (Has(url, "gcd://")) return ("GoogleDrive", url["gcd://".Length..]);
         if (Has(url, "s3://")) return ("S3Compatible", url["s3://".Length..]);
+        if (Has(url, "wasabi://")) return ("S3Compatible", url["wasabi://".Length..]);
+        if (Has(url, "minios://")) return ("S3Compatible", url["minios://".Length..]);
+        if (Has(url, "minio://")) return ("PlainHttpS3", url["minio://".Length..]);
+        if (Has(url, "smb://")) return ("NetworkShare", url["smb://".Length..]);
         if (url.StartsWith(@"\\", StringComparison.Ordinal)) return ("NetworkShare", url);
         if (Regex.IsMatch(url, "^[a-z][a-z0-9+.-]*://", RegexOptions.IgnoreCase)) return (null, url);
         return ("LocalFolder", url);
@@ -274,7 +309,8 @@ public static class DuplicacySetup
         if (subpath.Length == 0) return;
         var rest = subpath;
         var at = rest.IndexOf('@');
-        if (at > 0) { d.S3Region = rest[..at]; rest = rest[(at + 1)..]; }
+        // Web Edition writes "e2" there for IDrive e2: a marker, not a region.
+        if (at > 0) { d.S3Region = rest[..at] is "e2" ? null : rest[..at]; rest = rest[(at + 1)..]; }
         var slash = rest.IndexOf('/');
         if (slash < 0) { d.S3Bucket = rest; d.PathOrSubpath = ""; return; }
         var first = rest[..slash];
@@ -294,17 +330,36 @@ public static class DuplicacySetup
         }
     }
 
+    /// <summary><c>me@nas/share/folder</c>, as in <c>smb://me@nas/share/folder</c>:
+    /// the user and <c>\\nas\share\folder</c>. Null when it names no share, or
+    /// a port, which a Windows path can't hold.</summary>
+    internal static (string? User, string Path)? SmbShare(string subpath)
+    {
+        var parts = subpath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length < 2) return null;
+        var at = parts[0].LastIndexOf('@');
+        var user = at > 0 ? parts[0][..at] : null;
+        var server = parts[0][(at + 1)..];
+        if (server.EndsWith(":445", StringComparison.Ordinal)) server = server[..^4];
+        if (server.Length == 0 || server.Contains(':')) return null;
+        return (user, @"\\" + string.Join('\\', parts.Skip(1).Prepend(server)));
+    }
+
     /// <summary>
     /// Where Backspace keeps its own backup next to a Duplicacy storage:
     /// a "Duplicacy" folder in the path becomes "Backspace"
     /// (<c>M:\Backup\Duplicacy\local_dropbox</c> becomes
     /// <c>M:\Backup\Backspace\local_dropbox</c>); otherwise the last folder
     /// gets a " (Backspace)" suffix. Restic refuses a folder that already
-    /// holds a repository, and Duplicacy's storage has a config file too.
+    /// holds a repository, and Duplicacy's storage has a config file too. A
+    /// storage that is a whole drive or share has nothing beside it: a
+    /// "Backspace" folder in it, which Duplicacy ignores.
     /// </summary>
     internal static string BesideDuplicacyStorage(string path)
     {
         var separator = path.Contains('\\') ? '\\' : '/';
+        if (Regex.IsMatch(path, @"^([A-Za-z]:[\\/]?|\\\\[^\\]+\\[^\\]+\\?|/)$"))
+            return path.TrimEnd('\\', '/') + (path.StartsWith('/') ? '/' : '\\') + "Backspace";
         var parts = path.TrimEnd('\\', '/').Split(separator);
         for (var i = parts.Length - 1; i >= 0; i--)
             if (string.Equals(parts[i], "Duplicacy", StringComparison.OrdinalIgnoreCase))
@@ -390,6 +445,8 @@ public interface IDrives
     /// <summary>The drive's name (volume label) when it is connected and has one.</summary>
     string? Label(string letter);
     bool IsSystemDrive(string letter);
+    /// <summary>Whether this computer opens a share by its path (<c>\\nas\share</c>): Windows.</summary>
+    bool HasNetworkPaths => OperatingSystem.IsWindows();
 }
 
 internal sealed class SystemDrives : IDrives

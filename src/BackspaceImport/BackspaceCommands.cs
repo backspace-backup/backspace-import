@@ -132,6 +132,16 @@ public class BackspaceCommands
                     }
                     secrets["s3AccessKey"] = access; secrets["s3SecretKey"] = secret;
                 }
+                if (d.NeedsNetworkPassword)
+                {
+                    var password = _ask($"  Password of {d.NetworkUsername} for {d.PathOrSubpath}: ");
+                    if (string.IsNullOrEmpty(password))
+                    {
+                        _out.WriteLine("  Skipped: this network share needs its password.");
+                        failedDestinations.Add(d.Name); ok = false; continue;
+                    }
+                    secrets["networkPassword"] = password;
+                }
                 var file = Path.Combine(scratch.FullName, "destination.json");
                 await File.WriteAllTextAsync(file, d.ToJson().ToJsonString()).ConfigureAwait(false);
                 var added = await WithSavedPasswordsAsync(secrets, "--add-destination", file).ConfigureAwait(false);

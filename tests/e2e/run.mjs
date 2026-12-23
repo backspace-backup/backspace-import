@@ -1,6 +1,8 @@
 // End to end with a real Backspace: a Duplicacy repository on disk is
 // imported with --apply, Backspace lists what was added, the imported backup
-// runs and has a snapshot, and a second import adds nothing.
+// runs and has a snapshot, and a second import adds nothing. Then the same
+// with a Duplicacy Web Edition setup: the file Web Edition wrote for the unit
+// tests, with this run's folders in it.
 // Usage: node tests/e2e/run.mjs <backspace-import program> <Backspace program>
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -61,4 +63,54 @@ const again = run(tool, [repo, "--apply", "--backspace", backspace]);
 check(again.status === 0 && again.stdout.includes("already in Backspace"), "a second --apply keeps what exists");
 const after = JSON.parse(run(backspace, ["--backups"], "").stdout);
 check(after.backups.length === 1 && after.destinations.length === 1, "and adds nothing");
+// Web Edition.
+const fixture = path.join(import.meta.dirname, "..", "BackspaceImport.Tests", "Fixtures", "web");
+const web = path.join(root, "home", ".duplicacy-web");
+fs.cpSync(fixture, web, { recursive: true });
+const setup = JSON.parse(fs.readFileSync(path.join(web, "duplicacy.json"), "utf8"));
+const webStorages = { Local: path.join(root, "drive", "Duplicacy", "web"), Offsite: path.join(root, "offsite") };
+for (const s of setup.storages) if (webStorages[s.name]) { s.url = webStorages[s.name]; fs.mkdirSync(s.url, { recursive: true }); }
+setup.storages.find(s => s.name === "Bucket").url = "sftp://me@example.com/backups";
+const folders = { docs: path.join(root, "web", "Documents"), work: path.join(root, "web", "Work") };
+for (const folder of Object.values(folders)) {
+  fs.mkdirSync(path.join(folder, "w-only"), { recursive: true });
+  fs.writeFileSync(path.join(folder, "page.txt"), "keep me");
+  fs.writeFileSync(path.join(folder, "draft.tmp"), "a draft");
+  fs.writeFileSync(path.join(folder, "w-only", "part.txt"), "a part");
+}
+for (const r of setup.computers[0].repositories) { r.path = folders[r.id]; r.id = "web-" + r.id; } // "docs" exists from the first import
+const nightly = setup.schedules.find(s => s.name === "Nightly");
+nightly.jobs.find(j => j.type === "prune").storage = "Local";
+setup.schedules.find(s => s.name === "Work hours").days = "0010001"; // Friday and Monday
+setup.schedules.find(s => s.name === "Work hours").frequency = 86400;
+const written = JSON.stringify(setup, null, 4);
+fs.writeFileSync(path.join(web, "duplicacy.json"), written);
+const secrets = setup.storages.flatMap(s => Object.values(s.credentials)).concat(nightly.email_password);
+
+const webPreview = run(tool, [web]);
+check(webPreview.status === 0 && webPreview.stdout.includes("Nothing was changed"), "Web Edition: the preview changes nothing");
+check(webPreview.stdout.includes("Storage «sftp://me@example.com/backups»: skipped") && webPreview.stdout.includes("email report is left out"), "Web Edition: the preview names what is left out");
+const webApplied = run(tool, [web, "--apply", "--backspace", backspace]);
+check(webApplied.status === 0, "Web Edition: --apply succeeds");
+check(secrets.every(s => !(webPreview.stdout + webApplied.stdout + webApplied.stderr).includes(s)), "Web Edition: none of its encrypted passwords is printed");
+const webListed = JSON.parse(run(backspace, ["--backups"], "").stdout);
+const [docs, work] = ["docs", "work"].map(id => webListed.backups.find(b => b.sourcePaths[0] === folders[id]));
+const placeOf = t => webListed.destinations.find(d => d.id === t.destinationId).pathOrSubpath;
+check(docs && work && webListed.backups.length === 3, "Web Edition: both backups are added, the one to sftp isn't");
+for (const b of [docs, work])
+  check(b.targets.map(placeOf).join() === [path.join(root, "drive", "Backspace", "web"), webStorages.Offsite + " (Backspace)"].join(), `Web Edition: ${b.name} goes beside its storage and the one a copy job filled`);
+check(docs.schedule.frequency === "Daily" && docs.schedule.timeOfDay === "21:30:00", "Web Edition: docs runs daily at 21:30");
+check(work.schedule.frequency === "Weekly" && work.schedule.weeklyDaysBitmask === 34 && work.schedule.timeOfDay === "00:00:00", "Web Edition: work runs on Monday and Friday at midnight");
+check(docs.keepPolicy === "0:1800 7:30 1:7" && docs.threads === 8, "Web Edition: docs has its prune rules and threads");
+check(work.filtersText.includes("# was: -w-only/") && !work.filtersText.includes("tmp"), "Web Edition: work has its own filters");
+check(run(backspace, ["--run", docs.name]).status === 0, "Web Edition: docs runs");
+const lists = JSON.parse(run(backspace, ["--snapshots", docs.name], "").stdout).lists;
+check(lists.length === 2 && lists.every(l => l.snapshots?.length === 1), "Web Edition: docs has a snapshot at both destinations");
+const webRestored = path.join(root, "restored-web");
+check(run(backspace, ["--restore", docs.name, "--to", webRestored], "").status === 0, "Web Edition: docs restores");
+const got = fs.readdirSync(webRestored, { recursive: true }).map(f => path.basename(f.toString()));
+check(got.includes("page.txt") && got.includes("part.txt") && !got.includes("draft.tmp"), "Web Edition: it holds what its filters keep");
+check(fs.readFileSync(path.join(web, "duplicacy.json"), "utf8") === written && Object.values(webStorages).every(s => fs.readdirSync(s).length === 0), "Web Edition: its setup and storages were not touched");
+const webAgain = run(tool, [web, "--apply", "--backspace", backspace]);
+check(webAgain.status === 0 && JSON.parse(run(backspace, ["--backups"], "").stdout).backups.length === 3, "Web Edition: a second --apply adds nothing");
 console.log("\nAll end-to-end checks passed.");

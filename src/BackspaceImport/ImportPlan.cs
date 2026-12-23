@@ -27,6 +27,8 @@ public sealed class PlannedDestination
     public string? S3Region { get; set; }
     public string? S3Endpoint { get; set; }
     public string? S3Bucket { get; set; }
+    /// <summary>The user a network share is opened as.</summary>
+    public string? NetworkUsername { get; set; }
     public string? ExpectedDriveLetter { get; set; }
     public string? ExpectedVolumeLabel { get; set; }
     /// <summary>The Duplicacy storage it stands beside, as Duplicacy wrote it.</summary>
@@ -34,6 +36,7 @@ public sealed class PlannedDestination
 
     public bool NeedsSignIn => Kind is "DropboxAppScoped" or "GoogleDrive" or "OneDrivePersonal";
     public bool NeedsS3Keys => Kind == "S3Compatible";
+    public bool NeedsNetworkPassword => NetworkUsername is { Length: > 0 };
 
     /// <summary>Same place, same destination: a second storage URL naming it
     /// adds nothing.</summary>
@@ -46,6 +49,7 @@ public sealed class PlannedDestination
         if (S3Region is { Length: > 0 }) json["s3Region"] = S3Region;
         if (S3Endpoint is { Length: > 0 }) json["s3Endpoint"] = S3Endpoint;
         if (S3Bucket is { Length: > 0 }) json["s3Bucket"] = S3Bucket;
+        if (NetworkUsername is { Length: > 0 }) json["networkUsername"] = NetworkUsername;
         if (Kind == "ExternalDrive")
         {
             if (ExpectedDriveLetter is { Length: > 0 }) json["expectedDriveLetter"] = ExpectedDriveLetter;
@@ -56,7 +60,7 @@ public sealed class PlannedDestination
 }
 
 /// <summary>A backup for <c>Backspace --add-backup</c>. Everything not listed
-/// here (schedule, checks, cleanup times) gets what a backup made in
+/// here (checks, cleanup times) or null gets what a backup made in
 /// Backspace's window gets.</summary>
 public sealed class PlannedBackup
 {
@@ -66,6 +70,10 @@ public sealed class PlannedBackup
     /// <summary>Destination names, with Duplicacy's per-storage thread count.</summary>
     public List<(string Destination, int? Threads)> Targets { get; } = new();
     public int? Threads { get; set; }
+    /// <summary>Duplicacy's <c>-limit-rate</c>, in KB/s.</summary>
+    public int? BandwidthLimitKBps { get; set; }
+    /// <summary>Null leaves Backspace's default, daily at 20:00.</summary>
+    public PlannedSchedule? Schedule { get; set; }
     public bool UseVss { get; set; } = true;
     /// <summary>Duplicacy's <c>-keep</c> rules (<c>0:365 30:90 7:30 1:7</c>),
     /// which Backspace reads as they are; null leaves Backspace's default.</summary>
@@ -89,6 +97,8 @@ public sealed class PlannedBackup
         foreach (var s in SourcePaths) sources.Add(s);
         var json = new JsonObject { ["name"] = Name, ["sourcePaths"] = sources, ["targets"] = targets };
         if (Threads is { } count) json["threads"] = count;
+        if (BandwidthLimitKBps is { } rate) json["bandwidthLimitKBps"] = rate;
+        if (Schedule is not null) json["schedule"] = Schedule.ToJson();
         if (!UseVss) { json["useVss"] = false; json["vssDisabledAcknowledged"] = true; }
         if (KeepPolicy is { Length: > 0 }) json["keepPolicy"] = KeepPolicy;
         if (FiltersText is not null) json["filtersText"] = FiltersText;

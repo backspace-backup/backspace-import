@@ -247,6 +247,8 @@ public sealed class DuplicacySetupTests : IDisposable
     [InlineData(@"M:\Backup\Duplicacy\local_dropbox", @"M:\Backup\Backspace\local_dropbox")]
     [InlineData(@"D:\Backups\c", @"D:\Backups\c (Backspace)")]
     [InlineData("Backups/duplicacy/main", "Backups/Backspace/main")]
+    [InlineData(@"D:\", @"D:\Backspace")]                          // nothing is beside a whole drive or share
+    [InlineData(@"\\nas\share", @"\\nas\share\Backspace")]
     public void Backspace_never_writes_into_Duplicacys_storage(string duplicacy, string backspace)
         => Assert.Equal(backspace, DuplicacySetup.BesideDuplicacyStorage(duplicacy));
 
@@ -256,21 +258,4 @@ public sealed class DuplicacySetupTests : IDisposable
     [InlineData("  ", "imported")]
     public void Backup_names_keep_letters_digits_dashes_and_underscores(string raw, string name)
         => Assert.Equal(name, DuplicacySetup.SanitizeName(raw));
-
-    [Fact]
-    public void A_Web_Edition_folder_is_named_and_not_read()
-    {
-        var root = Directory.CreateTempSubdirectory("bsi-web-").FullName;
-        try
-        {
-            File.WriteAllText(Path.Combine(root, "duplicacy.json"), "{}");
-            var plan = DuplicacySetup.Read(root);
-            Assert.Contains(plan.Errors, e => e.Contains("Web Edition", StringComparison.Ordinal));
-            Assert.Empty(plan.Backups);
-            // Without it, the usual message.
-            File.Delete(Path.Combine(root, "duplicacy.json"));
-            Assert.DoesNotContain(DuplicacySetup.Read(root).Errors, e => e.Contains("Web Edition", StringComparison.Ordinal));
-        }
-        finally { Directory.Delete(root, true); }
-    }
 }

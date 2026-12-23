@@ -73,6 +73,22 @@ public sealed class BackspaceCommandsTests
     }
 
     [Fact]
+    public async Task A_network_shares_password_is_asked_for_and_sent_on_standard_input_only()
+    {
+        var output = new StringWriter();
+        var plan = new ImportPlan();
+        plan.Destinations.Add(new PlannedDestination { Name = "Network", Kind = "NetworkShare", PathOrSubpath = @"\\nas\share\Backspace", NetworkUsername = "me" });
+        var fake = new FakeBackspace(output, _ => "share-secret");
+        Assert.True(await fake.ApplyAsync(plan));
+        Assert.Equal("share-secret", fake.Calls[1].Stdin["networkPassword"]!.GetValue<string>());
+        Assert.DoesNotContain("share-secret", fake.Calls[1].File!.ToJsonString() + string.Join(" ", fake.Calls[1].Args) + output);
+        // Not given: nothing is added.
+        var none = new FakeBackspace(output, _ => "");
+        Assert.False(await none.ApplyAsync(plan));
+        Assert.Single(none.Calls);
+    }
+
+    [Fact]
     public async Task What_Backspace_has_already_is_kept_so_a_second_run_adds_nothing()
     {
         var fake = new FakeBackspace(new StringWriter(), _ => throw new InvalidOperationException("nothing should be asked"));

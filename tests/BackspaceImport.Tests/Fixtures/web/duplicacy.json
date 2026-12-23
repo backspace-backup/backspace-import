@@ -1,0 +1,300 @@
+{
+    "storages": [
+        {
+            "name": "Local",
+            "url": "D:\\Backups\\Duplicacy\\docs",
+            "encrypted": true,
+            "ras_encrypted": false,
+            "erasure_coding": "",
+            "credentials": {
+                "password": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+            }
+        },
+        {
+            "name": "Offsite",
+            "url": "E:\\offsite",
+            "encrypted": true,
+            "ras_encrypted": false,
+            "erasure_coding": "",
+            "credentials": {
+                "password": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2"
+            }
+        },
+        {
+            "name": "Bucket",
+            "url": "s3://us-east-1@s3.amazonaws.com/bucket/backups",
+            "encrypted": false,
+            "ras_encrypted": false,
+            "erasure_coding": "",
+            "credentials": {
+                "s3_id": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+                "s3_secret": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4"
+            }
+        }
+    ],
+    "computers": [
+        {
+            "name": "localhost",
+            "repositories": [
+                {
+                    "index": 0,
+                    "id": "docs",
+                    "path": "C:\\Users\\jane\\Documents",
+                    "storage": "Local",
+                    "global_options": "-d",
+                    "options": "-threads 4 -vss",
+                    "report_url_enabled": false,
+                    "report_url": "https://example.com/ping",
+                    "report_url_on_failure": true,
+                    "nobackup_file": "",
+                    "exclude_by_attribute": false,
+                    "filters": true,
+                    "job_log": "backup-20261222-155331.log",
+                    "job_code": "success",
+                    "job_note": "Completed",
+                    "job_time": "2026-12-22T15:53:32.3627819-10:00"
+                },
+                {
+                    "index": 2,
+                    "id": "work",
+                    "path": "C:\\Users\\jane\\Work",
+                    "storage": "Local",
+                    "global_options": "",
+                    "options": "-threads 1",
+                    "report_url_enabled": false,
+                    "report_url": "",
+                    "report_url_on_failure": false,
+                    "nobackup_file": "",
+                    "exclude_by_attribute": false,
+                    "filters": true,
+                    "job_log": "backup-20261222-155333.log",
+                    "job_code": "success",
+                    "job_note": "Completed",
+                    "job_time": "2026-12-22T15:53:33.6468076-10:00"
+                },
+                {
+                    "index": 1,
+                    "id": "docs",
+                    "path": "C:\\Users\\jane\\Documents",
+                    "storage": "Bucket",
+                    "global_options": "",
+                    "options": "-threads 4",
+                    "report_url_enabled": false,
+                    "report_url": "",
+                    "report_url_on_failure": false,
+                    "nobackup_file": "",
+                    "exclude_by_attribute": false,
+                    "filters": false,
+                    "job_log": "",
+                    "job_code": "",
+                    "job_note": "",
+                    "job_time": "0001-01-01T00:00:00Z"
+                }
+            ]
+        }
+    ],
+    "schedules": [
+        {
+            "email_password": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "name": "Nightly",
+            "start": "09:30PM",
+            "max": "02:00",
+            "frequency": 86400,
+            "days": "1111111",
+            "jobs": [
+                {
+                    "type": "backup",
+                    "computer": "localhost",
+                    "repository": 0,
+                    "source": "C:\\Users\\jane\\Documents",
+                    "storage": "Local",
+                    "options": "-threads 8",
+                    "parallel": false,
+                    "global_options": "",
+                    "status_code": "success",
+                    "status_note": "Completed",
+                    "status_log": "backup-20261222-155331.log",
+                    "status_time": "0001-01-01T00:00:00Z"
+                },
+                {
+                    "type": "copy",
+                    "computer": "localhost",
+                    "repository": 0,
+                    "source": "Local",
+                    "storage": "Offsite",
+                    "options": "",
+                    "parallel": false,
+                    "global_options": "",
+                    "status_code": "success",
+                    "status_note": "Completed",
+                    "status_log": "copy-20261222-155332.log",
+                    "status_time": "0001-01-01T00:00:00Z"
+                },
+                {
+                    "type": "check",
+                    "computer": "localhost",
+                    "repository": 0,
+                    "source": "",
+                    "storage": "Offsite",
+                    "options": "",
+                    "parallel": false,
+                    "global_options": "",
+                    "status_code": "success",
+                    "status_note": "Checked",
+                    "status_log": "check-20261222-155333.log",
+                    "status_time": "0001-01-01T00:00:00Z"
+                },
+                {
+                    "type": "prune",
+                    "computer": "localhost",
+                    "repository": 0,
+                    "source": "",
+                    "storage": "Offsite",
+                    "options": "-keep 0:1800 -keep 7:30 -keep 1:7 -a",
+                    "parallel": false,
+                    "global_options": "",
+                    "status_code": "success",
+                    "status_note": "Completed",
+                    "status_log": "prune-20261222-155333.log",
+                    "status_time": "0001-01-01T00:00:00Z"
+                },
+                {
+                    "type": "prune",
+                    "computer": "localhost",
+                    "repository": 0,
+                    "source": "",
+                    "storage": "Offsite",
+                    "options": "-keep 0:365 -keep 7:30 -keep 1:7 -a",
+                    "parallel": false,
+                    "global_options": "",
+                    "status_code": "success",
+                    "status_note": "Completed",
+                    "status_log": "prune-20261222-155334.log",
+                    "status_time": "0001-01-01T00:00:00Z"
+                }
+            ],
+            "email_enabled": true,
+            "email_summary": true,
+            "email_server": "smtp.example.com:587",
+            "email_username": "me",
+            "email_from": "a@example.com",
+            "email_to": "b@example.com",
+            "email_subject": "s",
+            "email_max_lines": 0,
+            "email_excluded_logs": "",
+            "email_skip_verify": false
+        },
+        {
+            "email_password": "",
+            "name": "Work hours",
+            "start": "12:00AM",
+            "max": "00:00",
+            "frequency": 900,
+            "days": "0011111",
+            "jobs": [
+                {
+                    "type": "backup",
+                    "computer": "localhost",
+                    "repository": 2,
+                    "source": "C:\\Users\\jane\\Work",
+                    "storage": "Local",
+                    "options": "-threads 2",
+                    "parallel": false,
+                    "global_options": "",
+                    "status_code": "success",
+                    "status_note": "Completed",
+                    "status_log": "backup-20261222-155333.log",
+                    "status_time": "0001-01-01T00:00:00Z"
+                }
+            ],
+            "email_enabled": false,
+            "email_summary": false,
+            "email_server": "",
+            "email_username": "",
+            "email_from": "",
+            "email_to": "",
+            "email_subject": "",
+            "email_max_lines": 0,
+            "email_excluded_logs": "",
+            "email_skip_verify": false
+        },
+        {
+            "email_password": "",
+            "name": "Mondays",
+            "start": "12:15PM",
+            "max": "00:00",
+            "frequency": 86400,
+            "days": "0000001",
+            "jobs": [
+                {
+                    "type": "backup",
+                    "computer": "localhost",
+                    "repository": 1,
+                    "source": "C:\\Users\\jane\\Photos",
+                    "storage": "Bucket",
+                    "options": "-threads 4",
+                    "parallel": true,
+                    "global_options": "",
+                    "status_code": "success",
+                    "status_note": "Completed",
+                    "status_log": "backup-20261222-155332.log",
+                    "status_time": "0001-01-01T00:00:00Z"
+                }
+            ],
+            "email_enabled": false,
+            "email_summary": false,
+            "email_server": "",
+            "email_username": "",
+            "email_from": "",
+            "email_to": "",
+            "email_subject": "",
+            "email_max_lines": 0,
+            "email_excluded_logs": "",
+            "email_skip_verify": false
+        },
+        {
+            "email_password": "",
+            "name": "Six",
+            "start": "01:00AM",
+            "max": "00:00",
+            "frequency": 21600,
+            "days": "1111111",
+            "jobs": null,
+            "email_enabled": false,
+            "email_summary": false,
+            "email_server": "",
+            "email_username": "",
+            "email_from": "",
+            "email_to": "",
+            "email_subject": "",
+            "email_max_lines": 0,
+            "email_excluded_logs": "",
+            "email_skip_verify": false
+        },
+        {
+            "email_password": "",
+            "name": "Never",
+            "start": "01:00AM",
+            "max": "00:00",
+            "frequency": 86400,
+            "days": "0000000",
+            "jobs": null,
+            "email_enabled": false,
+            "email_summary": false,
+            "email_server": "",
+            "email_username": "",
+            "email_from": "",
+            "email_to": "",
+            "email_subject": "",
+            "email_max_lines": 0,
+            "email_excluded_logs": "",
+            "email_skip_verify": false
+        }
+    ],
+    "key_iterations": 16384,
+    "encryption_data": "bWFkZSB1cA==",
+    "cli_version": "",
+    "administration_token": "",
+    "administration_token_expiration": 86400,
+    "license_id": ""
+}
