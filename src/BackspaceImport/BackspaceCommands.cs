@@ -32,14 +32,17 @@ public class BackspaceCommands
     private readonly TextWriter _out;
     private readonly Func<string, string?> _ask;
     private readonly Action<string> _openBrowser;
+    private readonly Func<string, string?> _askShown;
     private string? _vaultPassword;
 
     /// <param name="exe">Backspace's program.</param>
     /// <param name="output">Where progress is written.</param>
     /// <param name="ask">Asks the person for a secret (hidden as it's typed); null when nobody can answer.</param>
     /// <param name="openBrowser">Opens a sign-in address.</param>
-    public BackspaceCommands(string exe, TextWriter output, Func<string, string?> ask, Action<string> openBrowser)
+    /// <param name="askShown">Asks a question whose answer is shown as it's typed; null when nobody can answer.</param>
+    public BackspaceCommands(string exe, TextWriter output, Func<string, string?> ask, Action<string> openBrowser, Func<string, string?>? askShown = null)
     {
+        _askShown = askShown ?? (_ => null);
         _exe = exe; _out = output; _ask = ask; _openBrowser = openBrowser;
     }
 
@@ -108,6 +111,7 @@ public class BackspaceCommands
         var destinations = Names(listed.Json["destinations"]);
         var backups = Names(listed.Json["backups"]);
         var ok = true;
+        ChooseCleanup(plan.Backups.Where(b => b.AskCleanup && !backups.Contains(b.Name)).ToList());
         var scratch = Directory.CreateTempSubdirectory("backspace-import-");
         try
         {
@@ -190,6 +194,22 @@ public class BackspaceCommands
             try { scratch.Delete(recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
         return ok;
+    }
+
+    /// <summary>One question for all the backups Duplicacy removed nothing
+    /// from. Without an answer everything is kept, as in Duplicacy.</summary>
+    private void ChooseCleanup(List<PlannedBackup> backups)
+    {
+        if (backups.Count == 0) return;
+        _out.WriteLine($"Duplicacy removed no old snapshots of {string.Join(", ", backups.Select(b => b.Name))}. In Backspace:");
+        _out.WriteLine("  1  Keep everything, as in Duplicacy (takes more and more space)");
+        _out.WriteLine("  2  Backspace's default cleanup: all for a week, then one a day up to 30 days, one a week up to 90 days, one a month up to a year, then none");
+        string? answer;
+        do answer = _askShown("Choose 1 or 2 (Enter for 1): ")?.Trim();
+        while (answer is not (null or "" or "1" or "2"));
+        foreach (var b in backups) b.KeepEverything = answer != "2";
+        _out.WriteLine(answer == "2" ? "  Backspace's default cleanup." : "  Everything is kept.");
+        _out.WriteLine("  You can change it in each backup.");
     }
 
     /// <summary>Runs the command; when Backspace's saved passwords are

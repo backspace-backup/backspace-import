@@ -85,7 +85,7 @@ public static class Program
         }
         Console.WriteLine();
         Console.WriteLine($"Creating them with {exe}:");
-        var commands = new BackspaceCommands(exe, Console.Out, AskHidden, OpenBrowser);
+        var commands = new BackspaceCommands(exe, Console.Out, AskHidden, OpenBrowser, Ask);
         var ok = await commands.ApplyAsync(plan);
         Console.WriteLine();
         Console.WriteLine(ok
@@ -127,6 +127,7 @@ public static class Program
                 if (b.Threads is { } threads) o.WriteLine($"    with {threads} threads");
                 if (b.BandwidthLimitKBps is { } rate) o.WriteLine($"    at no more than {rate} KB/s");
                 if (b.KeepPolicy is { } keep) o.WriteLine($"    keeps snapshots by Duplicacy's rules {keep}");
+                if (b.AskCleanup) o.WriteLine("    Duplicacy removed none of its snapshots: --apply asks whether to keep everything or use Backspace's default cleanup");
                 if (!b.UseVss) o.WriteLine("    without a shadow copy (Duplicacy ran without -vss)");
                 if (b.FiltersText is null)
                     o.WriteLine("    no Duplicacy filters: Backspace adds its recommended exclusions");
@@ -153,6 +154,12 @@ public static class Program
         ["notes"] = new JsonArray(plan.Notes.Select(n => (JsonNode)n).ToArray()),
         ["errors"] = new JsonArray(plan.Errors.Select(n => (JsonNode)n).ToArray()),
     };
+
+    private static string? Ask(string prompt)
+    {
+        Console.Write(prompt);
+        return Console.ReadLine();
+    }
 
     private static string? AskHidden(string prompt)
     {

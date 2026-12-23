@@ -169,8 +169,7 @@ internal static class DuplicacyWebSetup
         void ApplyRetention(PlannedBackup backup, string label, WebRepository r, IReadOnlyList<string> copies)
         {
             var own = PruneRules(schedules, r.Storage!, r.Id);
-            if (own.Count == 0)
-                plan.Notes.Add($"{label}: no prune job thinned it in Duplicacy. Backspace gives it its default cleanup, which removes old snapshots; change it in the backup to keep all.");
+            if (own.Count == 0) backup.AskCleanup = true;
             else backup.KeepPolicy = own[0];
             if (own.Count > 1)
                 plan.Notes.Add($"{label}: several prune jobs thinned it; the first one's rules are used, {string.Join(" and ", own.Skip(1))} left out.");

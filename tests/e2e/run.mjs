@@ -80,7 +80,9 @@ for (const folder of Object.values(folders)) {
 }
 for (const r of setup.computers[0].repositories) { r.path = folders[r.id]; r.id = "web-" + r.id; } // "docs" exists from the first import
 const nightly = setup.schedules.find(s => s.name === "Nightly");
-nightly.jobs.find(j => j.type === "prune").storage = "Local";
+const prune = nightly.jobs.find(j => j.type === "prune"); // for docs only: work has no rules
+prune.storage = "Local";
+prune.options = prune.options.replace("-a", "-id web-docs");
 setup.schedules.find(s => s.name === "Work hours").days = "0010001"; // Friday and Monday
 setup.schedules.find(s => s.name === "Work hours").frequency = 86400;
 const written = JSON.stringify(setup, null, 4);
@@ -90,7 +92,7 @@ const secrets = setup.storages.flatMap(s => Object.values(s.credentials)).concat
 const webPreview = run(tool, [web]);
 check(webPreview.status === 0 && webPreview.stdout.includes("Nothing was changed"), "Web Edition: the preview changes nothing");
 check(webPreview.stdout.includes("Storage «sftp://me@example.com/backups»: skipped") && webPreview.stdout.includes("email report is left out"), "Web Edition: the preview names what is left out");
-const webApplied = run(tool, [web, "--apply", "--backspace", backspace]);
+const webApplied = run(tool, [web, "--apply", "--backspace", backspace], "1\n");
 check(webApplied.status === 0, "Web Edition: --apply succeeds");
 check(secrets.every(s => !(webPreview.stdout + webApplied.stdout + webApplied.stderr).includes(s)), "Web Edition: none of its encrypted passwords is printed");
 const webListed = JSON.parse(run(backspace, ["--backups"], "").stdout);
@@ -102,6 +104,7 @@ for (const b of [docs, work])
 check(docs.schedule.frequency === "Daily" && docs.schedule.timeOfDay === "21:30:00", "Web Edition: docs runs daily at 21:30");
 check(work.schedule.frequency === "Weekly" && work.schedule.weeklyDaysBitmask === 34 && work.schedule.timeOfDay === "00:00:00", "Web Edition: work runs on Monday and Friday at midnight");
 check(docs.keepPolicy === "0:1800 7:30 1:7" && docs.threads === 8, "Web Edition: docs has its prune rules and threads");
+check(webApplied.stdout.includes("Choose 1 or 2") && work.keepPolicy === "", "Web Edition: asked, and told to keep everything, work has no cleanup rules");
 check(work.filtersText.includes("# was: -w-only/") && !work.filtersText.includes("tmp"), "Web Edition: work has its own filters");
 check(run(backspace, ["--run", docs.name]).status === 0, "Web Edition: docs runs");
 const lists = JSON.parse(run(backspace, ["--snapshots", docs.name], "").stdout).lists;

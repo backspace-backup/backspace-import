@@ -78,6 +78,11 @@ public sealed class PlannedBackup
     /// <summary>Duplicacy's <c>-keep</c> rules (<c>0:365 30:90 7:30 1:7</c>),
     /// which Backspace reads as they are; null leaves Backspace's default.</summary>
     public string? KeepPolicy { get; set; }
+    /// <summary>Duplicacy is known to have removed none of its snapshots, so
+    /// the person chooses: keep everything, or Backspace's default cleanup.</summary>
+    public bool AskCleanup { get; set; }
+    /// <summary>The choice was to keep every snapshot.</summary>
+    public bool KeepEverything { get; set; }
     /// <summary>The Duplicacy filters converted to restic rules; null when
     /// the repository had none, so Backspace adds its recommended exclusions.</summary>
     public string? FiltersText { get; set; }
@@ -100,7 +105,8 @@ public sealed class PlannedBackup
         if (BandwidthLimitKBps is { } rate) json["bandwidthLimitKBps"] = rate;
         if (Schedule is not null) json["schedule"] = Schedule.ToJson();
         if (!UseVss) { json["useVss"] = false; json["vssDisabledAcknowledged"] = true; }
-        if (KeepPolicy is { Length: > 0 }) json["keepPolicy"] = KeepPolicy;
+        if (KeepEverything) json["keepPolicy"] = "";                      // no rules: nothing is removed
+        else if (KeepPolicy is { Length: > 0 }) json["keepPolicy"] = KeepPolicy;
         if (FiltersText is not null) json["filtersText"] = FiltersText;
         return json;
     }

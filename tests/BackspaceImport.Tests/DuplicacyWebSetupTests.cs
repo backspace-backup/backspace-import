@@ -71,7 +71,7 @@ public sealed class DuplicacyWebSetupTests : IDisposable
         Assert.Equal("daily at 21:30", docs.Schedule!.ToString());
         Assert.Equal(8, docs.Threads);                                    // the job's options, not the backup's own
         // The second "docs" has no filters, so it isn't the same backup.
-        Assert.Contains(plan.Notes, n => n.StartsWith("docs_Bucket: no prune job", StringComparison.Ordinal));
+        Assert.All(plan.Backups, b => Assert.True(b.AskCleanup));          // no prune job for their storages
         Assert.Null(plan.Backups[2].FiltersText);
         Assert.Equal(bucket.Name, Assert.Single(plan.Backups[2].Targets).Destination);
     }
@@ -129,6 +129,7 @@ public sealed class DuplicacyWebSetupTests : IDisposable
         Schedule("Nightly")["jobs"]![3]!["storage"] = "Local";
         var plan = Read();
         Assert.Equal("0:1800 7:30 1:7", plan.Backups[0].KeepPolicy);
+        Assert.False(plan.Backups[0].AskCleanup);
         Assert.Contains(plan.Notes, n => n.StartsWith("docs:", StringComparison.Ordinal) && n.Contains("0:365 7:30 1:7, left out", StringComparison.Ordinal));
         // For one backup only.
         Schedule("Nightly")["jobs"]![3]!["options"] = "-id work -keep 0:90";

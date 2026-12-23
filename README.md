@@ -65,6 +65,8 @@ make its first backup, or let it run at its schedule (Web Edition's, otherwise d
 - **S3:** the access key and secret key. They go straight to Backspace's
   saved passwords and are never written to a file.
 - **Network share given as `smb://`:** its password, handled the same way.
+- **Old snapshots**, when no Web Edition prune job removed any: keep everything,
+  as in Duplicacy, or use Backspace's default cleanup.
 - **Your saved-passwords password**, only if you gave Backspace one.
 
 Web Edition keeps its passwords encrypted in `duplicacy.json`. The tool doesn't
@@ -98,7 +100,7 @@ adds only what is missing.
 | Storage on another drive | An external drive, matched by its name: read from the drive, or while it is unplugged from a run script's `wmic … VolumeName='…'` check |
 | Filters (`e:`/`i:` and `+`/`-` lines) | restic rules with the same meaning, each under a `# was:` comment naming its line |
 | Web Edition schedules | The backup's schedule: daily, on chosen days, or every so many hours. A backup in several schedules takes the most frequent |
-| Web Edition prune jobs | Retention rules |
+| Web Edition prune jobs | Retention rules. Without any, `--apply` asks whether to keep everything or use Backspace's default cleanup |
 | Web Edition copy jobs | A second destination: Backspace backs up to both storages |
 | Web Edition: one folder backed up to several storages | One backup with several destinations, when the filters are the same |
 | Web Edition options `-threads`, `-limit-rate` | Threads, speed limit |

@@ -23,7 +23,7 @@ public sealed class BackspaceCommandsTests
         public JsonObject Existing = new() { ["backups"] = new JsonArray(), ["destinations"] = new JsonArray() };
         public Func<string[], JsonObject, JsonObject?, Result>? Answer;
 
-        public FakeBackspace(TextWriter output, Func<string, string?> ask) : base("Backspace", output, ask, _ => { }) { }
+        public FakeBackspace(TextWriter output, Func<string, string?> ask, Func<string, string?>? askShown = null) : base("Backspace", output, ask, _ => { }, askShown) { }
 
         public override Task<Result> RunAsync(JsonObject stdin, params string[] args)
         {
@@ -86,6 +86,35 @@ public sealed class BackspaceCommandsTests
         var none = new FakeBackspace(output, _ => "");
         Assert.False(await none.ApplyAsync(plan));
         Assert.Single(none.Calls);
+    }
+
+    [Theory]
+    [InlineData("1", "")]
+    [InlineData("", "")]
+    [InlineData(null, "")]                                                  // nobody to answer: nothing is ever removed
+    [InlineData("2", null)]                                                 // Backspace's default
+    [InlineData("maybe,2", null)]                                           // asked again
+    public async Task Whether_to_keep_everything_is_asked_once_for_the_backups_Duplicacy_never_thinned(string? answers, string? keepPolicy)
+    {
+        var plan = Plan();
+        foreach (var b in plan.Backups) b.AskCleanup = true;
+        var given = new Queue<string?>(answers is null ? new string?[] { null } : answers.Split(','));
+        var fake = new FakeBackspace(new StringWriter(), _ => "key", _ => given.Dequeue());
+        Assert.True(await fake.ApplyAsync(plan));
+        Assert.Empty(given);
+        Assert.All(fake.Calls.Where(c => c.Args[0] == "--add-backup"), c => Assert.Equal(keepPolicy, c.File!["keepPolicy"]?.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task Nothing_is_asked_about_cleanup_when_the_backup_exists_or_has_rules()
+    {
+        var plan = Plan();
+        plan.Backups[0].AskCleanup = true;                                  // docs, in Backspace already
+        plan.Backups[1].KeepPolicy = "0:90";
+        var fake = new FakeBackspace(new StringWriter(), _ => "key", _ => throw new InvalidOperationException("nothing should be asked"));
+        fake.Existing["backups"] = new JsonArray(new JsonObject { ["name"] = "docs" });
+        Assert.True(await fake.ApplyAsync(plan));
+        Assert.Equal("0:90", fake.Calls[^1].File!["keepPolicy"]!.GetValue<string>());
     }
 
     [Fact]
