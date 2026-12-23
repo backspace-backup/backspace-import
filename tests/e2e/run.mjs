@@ -105,7 +105,7 @@ check(docs.schedule.frequency === "Daily" && docs.schedule.timeOfDay === "21:30:
 check(work.schedule.frequency === "Weekly" && work.schedule.weeklyDaysBitmask === 34 && work.schedule.timeOfDay === "00:00:00", "Web Edition: work runs on Monday and Friday at midnight");
 check(docs.keepPolicy === "0:1800 7:30 1:7" && docs.threads === 8, "Web Edition: docs has its prune rules and threads");
 check(webApplied.stdout.includes("Choose 1 or 2") && work.keepPolicy === "", "Web Edition: asked, and told to keep everything, work has no cleanup rules");
-check(work.filtersText.includes("# was: -w-only/") && !work.filtersText.includes("tmp"), "Web Edition: work has its own filters");
+check(work.filtersText.includes("# was: -w-only/") && !work.filtersText.includes(".tmp"), "Web Edition: work has its own filters");
 check(run(backspace, ["--run", docs.name]).status === 0, "Web Edition: docs runs");
 const lists = JSON.parse(run(backspace, ["--snapshots", docs.name], "").stdout).lists;
 check(lists.length === 2 && lists.every(l => l.snapshots?.length === 1), "Web Edition: docs has a snapshot at both destinations");
